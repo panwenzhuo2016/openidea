@@ -28,6 +28,7 @@ pub mod plugin;
 pub mod profiler;
 pub mod ssh;
 pub mod tower_quota;
+mod tower_quota_store;
 pub mod vcs;
 pub mod web;
 pub mod window;

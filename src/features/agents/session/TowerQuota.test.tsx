@@ -79,6 +79,22 @@ describe("Tower AI quota", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not validate or save credentials");
   });
 
+  it.each([
+    ["Cannot reach Tower AI", "Cannot reach Tower AI. Check the network connection."],
+    ["Tower AI rejected the credentials", "Tower AI rejected the credentials. Sign in and copy a new cURL request."],
+    ["Cannot save Tower AI credentials securely", "Cannot save credentials in the system credential store."],
+    ["Use an HTTPS cURL request from Tower AI", "Paste a valid HTTPS cURL request from Tower AI."],
+  ])("shows an actionable error for %s", async (message, expected) => {
+    ipc.call.mockRejectedValue(new Error(message));
+    render(<TowerQuota />);
+    fireEvent.click(screen.getByRole("button", { name: /T1 3h/ }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Tower AI cURL credentials" }), {
+      target: { value: "curl example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+  });
+
   it("replaces old usage with x when credentials stop working", async () => {
     ipc.call.mockResolvedValueOnce(quota).mockRejectedValue(new Error("expired"));
     render(<TowerQuota />);

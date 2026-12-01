@@ -9,13 +9,45 @@ function amount(used: number, limit: number): string {
   return `$${used.toFixed(2)}/$${limit.toFixed(2)}`;
 }
 
+// 区分额度凭据失败原因
+function credentialError(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  switch (message) {
+    case "Tower AI credentials are too long":
+      return "Tower AI credentials are too long.";
+    case "Paste a valid Tower AI cURL command":
+    case "Use an HTTPS cURL request from Tower AI":
+      return "Paste a valid HTTPS cURL request from Tower AI.";
+    case "The cURL command has no authentication credentials":
+    case "Invalid Tower AI credential header":
+      return "The cURL request has missing or invalid credentials.";
+    case "Tower AI rejected the credentials":
+      return "Tower AI rejected the credentials. Sign in and copy a new cURL request.";
+    case "Cannot reach Tower AI":
+      return "Cannot reach Tower AI. Check the network connection.";
+    case "Tower AI quota request failed":
+    case "Tower AI quota request was rejected":
+      return "Tower AI rejected the quota request. Check the credentials and try again.";
+    case "Cannot read Tower AI response":
+    case "Invalid Tower AI response":
+    case "Tower AI quota is unavailable":
+      return "Tower AI returned an invalid or unavailable quota.";
+    case "Cannot save Tower AI credentials securely":
+    case "Tower AI credential storage is unavailable":
+    case "Saved Tower AI credentials are incomplete":
+      return "Cannot save credentials in the system credential store.";
+    default:
+      return "Could not validate or save credentials. Check the request and connection.";
+  }
+}
+
 // 展示额度并配置凭据
 export function TowerQuota() {
   const tx = useTx();
   const quota = useTowerQuota((state) => state.quota);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // 启用共享的定时刷新
   useEffect(() => subscribeTowerQuota(), []);
@@ -30,19 +62,20 @@ export function TowerQuota() {
   const close = () => {
     setOpen(false);
     setInput("");
-    setError(false);
+    setError(null);
   };
   // 保存输入的凭据
   const save = async () => {
     setSaving(true);
-    setError(false);
+    setError(null);
     try {
       // 保存凭据并刷新额度
       await saveTowerCredential(input);
       // 关闭凭据输入框
       close();
-    } catch {
-      setError(true);
+    } catch (error) {
+      // 区分额度凭据失败原因
+      setError(credentialError(error));
     } finally {
       setSaving(false);
     }
@@ -79,10 +112,7 @@ export function TowerQuota() {
         >
           <div className={styles.dialog}>
             <p>
-              <T>
-                Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential
-                store.
-              </T>
+              <T>Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.</T>
             </p>
             <textarea
               className={styles.input}
@@ -95,7 +125,7 @@ export function TowerQuota() {
             />
             {error && (
               <p className={styles.error} role="alert">
-                <T>Could not validate or save credentials. Check the request and connection.</T>
+                <T>{error}</T>
               </p>
             )}
           </div>

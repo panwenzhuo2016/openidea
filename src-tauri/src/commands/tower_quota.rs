@@ -1,3 +1,4 @@
+use super::tower_quota_store::{read_secret, save_secret};
 use crate::state::AppState;
 use ide_command::desktop_command;
 use ide_core::{IdeError, IdeResult};
@@ -6,13 +7,12 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 const QUOTA_URL: &str = "https://tower-ai.yottastudios.com/zi/webapi/user-quota/zetta_ai";
-const SECRET_KEY: &str = "tower-ai-quota-headers";
 const MAX_CREDENTIAL_BYTES: usize = 32 * 1024;
 
 #[derive(Deserialize)]
 struct QuotaResponse {
     code: i32,
-    quota: Quota,
+    quota: Option<Quota>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -35,14 +35,24 @@ struct Tier {
 /// 解析并校验额度接口凭据
 fn credential_headers(input: &str) -> IdeResult<Vec<(String, String)>> {
     if input.len() > MAX_CREDENTIAL_BYTES {
-        return Err(IdeError::invalid("Credentials are too long"));
+        return Err(IdeError::invalid("Tower AI credentials are too long"));
     }
     // 解析并校验额度接口凭据
-    let text = ide_http::curl::from_curl(input).ok_or_else(|| IdeError::invalid("Paste a valid cURL command"))?;
+    let text =
+        ide_http::curl::from_curl(input).ok_or_else(|| IdeError::invalid("Paste a valid Tower AI cURL command"))?;
     let parsed = ide_http::parse::parse(&text);
-    let request = parsed.requests.first().ok_or_else(|| IdeError::invalid("Missing request"))?;
-    if parsed.requests.len() != 1 || request.block.method != "GET" || request.block.url != QUOTA_URL {
-        return Err(IdeError::invalid("The cURL command must target the Tower AI quota endpoint"));
+    let request = parsed.requests.first().ok_or_else(|| IdeError::invalid("Paste a valid Tower AI cURL command"))?;
+    let url = reqwest::Url::parse(&request.block.url)
+        .map_err(|_| IdeError::invalid("Paste a valid Tower AI cURL command"))?;
+    if parsed.requests.len() != 1
+        || request.block.method != "GET"
+        || url.scheme() != "https"
+        || url.host_str() != Some("tower-ai.yottastudios.com")
+        || url.port_or_known_default() != Some(443)
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(IdeError::invalid("Use an HTTPS cURL request from Tower AI"));
     }
     let headers: Vec<_> = request
         .headers
@@ -60,8 +70,9 @@ fn credential_headers(input: &str) -> IdeResult<Vec<(String, String)>> {
     }
     for (name, value) in &headers {
         reqwest::header::HeaderName::from_bytes(name.as_bytes())
-            .map_err(|_| IdeError::invalid("Invalid credential header"))?;
-        reqwest::header::HeaderValue::from_str(value).map_err(|_| IdeError::invalid("Invalid credential header"))?;
+            .map_err(|_| IdeError::invalid("Invalid Tower AI credential header"))?;
+        reqwest::header::HeaderValue::from_str(value)
+            .map_err(|_| IdeError::invalid("Invalid Tower AI credential header"))?;
     }
     Ok(headers)
 }
@@ -73,17 +84,36 @@ async fn fetch_quota(headers: &[(String, String)]) -> IdeResult<String> {
     for (name, value) in headers {
         request = request.header(name.as_str(), value.as_str());
     }
-    let response = request.send().await.map_err(|_| IdeError::unavailable("Cannot reach Tower AI"))?;
+    let response = request.send().await.map_err(|_| {
+        tracing::warn!(service = "tower-ai", stage = "network", "quota request failed");
+        IdeError::unavailable("Cannot reach Tower AI")
+    })?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED || response.status() == reqwest::StatusCode::FORBIDDEN {
+        tracing::warn!(service = "tower-ai", status = response.status().as_u16(), "quota credentials rejected");
+        return Err(IdeError::unavailable("Tower AI rejected the credentials"));
+    }
     if !response.status().is_success() {
-        return Err(IdeError::unavailable("Tower AI credentials or request failed"));
+        tracing::warn!(service = "tower-ai", status = response.status().as_u16(), "quota request failed");
+        return Err(IdeError::unavailable("Tower AI quota request failed"));
     }
     let text = response.text().await.map_err(|_| IdeError::unavailable("Cannot read Tower AI response"))?;
+    // 解析并校验额度响应
+    parse_quota(&text)
+}
+
+/// 解析并校验额度响应
+fn parse_quota(text: &str) -> IdeResult<String> {
     let response: QuotaResponse =
-        serde_json::from_str(&text).map_err(|_| IdeError::unavailable("Invalid Tower AI response"))?;
-    if response.code != 0 || !response.quota.tiers.iter().any(|tier| tier.tier.eq_ignore_ascii_case("t1")) {
+        serde_json::from_str(text).map_err(|_| IdeError::unavailable("Invalid Tower AI response"))?;
+    if response.code != 0 {
+        tracing::warn!(service = "tower-ai", code = response.code, "quota request rejected");
+        return Err(IdeError::unavailable("Tower AI quota request was rejected"));
+    }
+    let quota = response.quota.ok_or_else(|| IdeError::unavailable("Invalid Tower AI response"))?;
+    if !quota.tiers.iter().any(|tier| tier.tier.eq_ignore_ascii_case("t1")) {
         return Err(IdeError::unavailable("Tower AI quota is unavailable"));
     }
-    serde_json::to_string(&response.quota).map_err(|_| IdeError::internal("Cannot encode Tower AI quota"))
+    serde_json::to_string(&quota).map_err(|_| IdeError::internal("Cannot encode Tower AI quota"))
 }
 
 /// 读取已保存凭据并查询额度
@@ -92,8 +122,8 @@ async fn fetch_quota(headers: &[(String, String)]) -> IdeResult<String> {
 #[specta::specta]
 pub async fn tower_quota_get(state: State<'_, AppState>) -> IdeResult<String> {
     let store = SecretFile::new(state.host.data_dir.join("tower-ai-credentials.json"));
-    let secret =
-        store.get(SECRET_KEY).ok_or_else(|| IdeError::unavailable("Tower AI credentials are not configured"))?;
+    // 读取分段或旧格式凭据
+    let secret = read_secret(&store)?;
     let headers: Vec<(String, String)> =
         serde_json::from_str(&secret).map_err(|_| IdeError::invalid("Invalid stored Tower AI credentials"))?;
     // 获取并校验额度数据
@@ -111,9 +141,14 @@ pub async fn tower_quota_save(state: State<'_, AppState>, input: String) -> IdeR
     let quota = fetch_quota(&headers).await?;
     let secret = serde_json::to_string(&headers).map_err(|_| IdeError::internal("Cannot encode credentials"))?;
     let store = SecretFile::new(state.host.data_dir.join("tower-ai-credentials.json"));
-    store.set(SECRET_KEY, &secret)?;
-    if store.get(SECRET_KEY).as_deref() != Some(secret.as_str()) {
-        return Err(IdeError::unavailable("Cannot verify saved credentials"));
+    // 分段保存凭据并反查
+    save_secret(&store, &secret).map_err(|error| {
+        tracing::warn!(service = "tower-ai", stage = "credential_store", "could not save quota credentials");
+        error
+    })?;
+    // 读取分段或旧格式凭据
+    if read_secret(&store)? != secret {
+        return Err(IdeError::unavailable("Cannot save Tower AI credentials securely"));
     }
     Ok(quota)
 }
@@ -138,6 +173,36 @@ mod tests {
         assert!(credential_headers("curl 'https://example.com/' -H 'Cookie: session=example'").is_err());
         // 解析并校验额度接口凭据
         assert!(credential_headers(&format!("curl '{QUOTA_URL}' -H 'Accept: application/json'")).is_err());
+    }
+
+    #[test]
+    /// 同域请求可提供额度凭据
+    fn accepts_a_model_request_from_the_same_origin() {
+        let input = "curl 'https://tower-ai.yottastudios.com/zi/webapi/models/zetta_ai' -H 'Cookie: session=example'";
+        // 解析并校验额度接口凭据
+        assert_eq!(credential_headers(input).unwrap().len(), 1);
+        // 解析并校验额度接口凭据
+        assert!(credential_headers("curl 'https://tower-ai.yottastudios.com.evil.invalid/' -H 'Cookie: x=y'").is_err());
+        // 解析并校验额度接口凭据
+        assert!(credential_headers("curl 'http://tower-ai.yottastudios.com/' -H 'Cookie: x=y'").is_err());
+    }
+
+    #[test]
+    /// 拒绝无额度的失败响应
+    fn rejects_nonzero_server_code_even_without_quota() {
+        // 解析并校验额度响应
+        let error = parse_quota(r#"{"code":401,"message":"not signed in"}"#).err().unwrap();
+        assert_eq!(error.message, "Tower AI quota request was rejected");
+    }
+
+    #[test]
+    /// 解析成功的额度响应
+    fn reads_quota_from_a_successful_response() {
+        let response = r#"{"code":0,"quota":{"daily_total_limit_usd":100,"daily_total_used_usd":0.7,"tiers":[{"tier":"t1","daily_limit_usd":50,"daily_used_usd":0.2,"window_limit_usd":25,"window_used_usd":0.2,"window_reset_in_sec":100}]}}"#;
+        // 解析并校验额度响应
+        let parsed: serde_json::Value = serde_json::from_str(&parse_quota(response).unwrap()).unwrap();
+        assert_eq!(parsed["daily_total_limit_usd"], 100.0);
+        assert_eq!(parsed["tiers"][0]["tier"], "t1");
     }
 
     #[test]

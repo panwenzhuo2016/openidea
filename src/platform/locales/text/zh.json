@@ -11557,7 +11557,6 @@
   "All models today": "全部模型当日",
   "Configure Tower AI credentials": "配置 Tower AI 凭据",
   "Tower AI credentials": "Tower AI 凭据",
-  "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.": "粘贴从 Tower AI 复制的额度请求 cURL。凭据保存在系统凭据库中。",
   "Tower AI cURL credentials": "Tower AI cURL 凭据",
   "Could not validate or save credentials. Check the request and connection.": "无法验证或保存凭据，请检查请求和网络连接。",
   "Common phrases": "常用语",
@@ -11565,5 +11564,14 @@
   "Phrase text": "常用语内容",
   "Delete phrase: {phrase}": "删除常用语：{phrase}",
   "This phrase already exists.": "该常用语已存在。",
-  "Could not save common phrases.": "无法保存常用语。"
+  "Could not save common phrases.": "无法保存常用语。",
+  "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.": "粘贴从 Tower AI 复制的 cURL 请求。凭据保存在系统凭据库中。",
+  "Tower AI credentials are too long.": "Tower AI 凭据过长。",
+  "Paste a valid HTTPS cURL request from Tower AI.": "请粘贴从 Tower AI 复制的有效 HTTPS cURL 请求。",
+  "The cURL request has missing or invalid credentials.": "cURL 请求缺少凭据或凭据格式无效。",
+  "Tower AI rejected the credentials. Sign in and copy a new cURL request.": "Tower AI 拒绝了凭据，请重新登录并复制新的 cURL 请求。",
+  "Cannot reach Tower AI. Check the network connection.": "无法连接 Tower AI，请检查网络连接。",
+  "Tower AI rejected the quota request. Check the credentials and try again.": "Tower AI 拒绝了额度请求，请检查凭据后重试。",
+  "Tower AI returned an invalid or unavailable quota.": "Tower AI 返回的数据无效或额度不可用。",
+  "Cannot save credentials in the system credential store.": "无法将凭据保存到系统凭据库。"
 }

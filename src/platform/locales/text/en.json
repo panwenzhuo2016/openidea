@@ -4858,7 +4858,6 @@
   "All models today": "All models today",
   "Configure Tower AI credentials": "Configure Tower AI credentials",
   "Tower AI credentials": "Tower AI credentials",
-  "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.": "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.",
   "Tower AI cURL credentials": "Tower AI cURL credentials",
   "Could not validate or save credentials. Check the request and connection.": "Could not validate or save credentials. Check the request and connection.",
   "Common phrases": "Common phrases",
@@ -4866,5 +4865,14 @@
   "Phrase text": "Phrase text",
   "Delete phrase: {phrase}": "Delete phrase: {phrase}",
   "This phrase already exists.": "This phrase already exists.",
-  "Could not save common phrases.": "Could not save common phrases."
+  "Could not save common phrases.": "Could not save common phrases.",
+  "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.": "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.",
+  "Tower AI credentials are too long.": "Tower AI credentials are too long.",
+  "Paste a valid HTTPS cURL request from Tower AI.": "Paste a valid HTTPS cURL request from Tower AI.",
+  "The cURL request has missing or invalid credentials.": "The cURL request has missing or invalid credentials.",
+  "Tower AI rejected the credentials. Sign in and copy a new cURL request.": "Tower AI rejected the credentials. Sign in and copy a new cURL request.",
+  "Cannot reach Tower AI. Check the network connection.": "Cannot reach Tower AI. Check the network connection.",
+  "Tower AI rejected the quota request. Check the credentials and try again.": "Tower AI rejected the quota request. Check the credentials and try again.",
+  "Tower AI returned an invalid or unavailable quota.": "Tower AI returned an invalid or unavailable quota.",
+  "Cannot save credentials in the system credential store.": "Cannot save credentials in the system credential store."
 }
