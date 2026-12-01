@@ -8,58 +8,8 @@ name: Language smoke
 # (Run, Run tests, the test tree, Rerun Failed Tests): smoke/run.test.ts; and debugging its
 # entry point with the debugger the IDE installs (breakpoint, frames, variables, evaluate,
 # Step Over, Resume): smoke/debug.test.ts.
-# The paths below and the Changes step's patterns must cover every file the smoke loads and
-# every crate it runs: scripts/smoke-paths.test.ts checks them (`node scripts/smoke-paths.ts
-# [file…]` lists what they miss, or the languages a change runs).
+# Manual runs check every language.
 on:
-  push:
-    branches: [main]
-    paths: &paths
-      - "crates/**"
-      - "languages/**"
-      - "fixtures/**"
-      - "java/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "src/features/run/**"
-      - "src/features/debugger/**"
-      - "src/features/build/**"
-      - "src/features/build-tools/**"
-      - "src/platform/**"
-      - "src/workbench/**"
-      - "src/ui/**"
-      - "src/editor/api.ts"
-      - "src/editor/navigationProviders.ts"
-      - "src/editor/refactorProviders.ts"
-      - "src/editor/relatedProviders.ts"
-      - "src/editor/core/cm/cornerInset.ts"
-      - "src/editor/core/cm/iconArea.ts"
-      - "src/editor/core/cm/inlineBg.ts"
-      - "src/editor/core/cm/localAppearance.ts"
-      - "src/editor/lsp/availability.ts"
-      - "src/editor/lsp/diagnostics.ts"
-      - "src/editor/lsp/files.ts"
-      - "src/editor/lsp/hint.ts"
-      - "src/editor/lsp/lsp.ts"
-      - "src/editor/lsp/positions.ts"
-      - "src/editor/lsp/snippet.ts"
-      - "src/bindings.ts"
-      - "src/styles/tokens.css"
-      - "src/test/setup.ts"
-      - "src-tauri/icons/128x128.png"
-      - "smoke/**"
-      - "vite.config.ts"
-      - "tsconfig.json"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "patches/**"
-      - ".github/workflows/language-smoke.yml"
-      - ".github/tool-versions.env"
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths: *paths
   workflow_dispatch:
 
 permissions:

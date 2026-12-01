@@ -6,8 +6,6 @@ name: Nightly
 # holds the newest nightly's latest.json; stable apps read releases/latest, which is never a
 # prerelease, so they never see a nightly. The newest 14 nightlies are kept.
 on:
-  schedule:
-    - cron: "0 18 * * *" # 02:00 Beijing
   workflow_dispatch:
     inputs:
       force:
