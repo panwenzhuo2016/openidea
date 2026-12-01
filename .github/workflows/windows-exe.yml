@@ -1,0 +1,52 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with: { version: 11 }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: 22, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with: { targets: x86_64-pc-windows-msvc }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { key: x86_64-pc-windows-msvc }
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build executable
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle
+      - name: Prepare downloadable files
+        shell: pwsh
+        run: |
+          $buildDir = 'target/x86_64-pc-windows-msvc/release'
+          $exe = Join-Path $buildDir 'openidea.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            throw "Build did not produce $exe"
+          }
+          New-Item -ItemType Directory -Path 'windows-exe' | Out-Null
+          Copy-Item -LiteralPath $exe -Destination 'windows-exe'
+          $loader = Join-Path $buildDir 'WebView2Loader.dll'
+          if (Test-Path -LiteralPath $loader -PathType Leaf) {
+            Copy-Item -LiteralPath $loader -Destination 'windows-exe'
+          }
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: OpenIDEA-Windows-x64
+          path: windows-exe/
+          if-no-files-found: error
+          retention-days: 7
