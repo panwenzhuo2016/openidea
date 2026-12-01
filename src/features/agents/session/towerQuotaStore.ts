@@ -14,7 +14,7 @@ export interface TowerQuota {
   }>;
 }
 
-const REFRESH_MS = 3 * 60_000;
+const REFRESH_MS = 30_000;
 let users = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 let generation = 0;
