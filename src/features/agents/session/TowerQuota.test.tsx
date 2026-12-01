@@ -38,7 +38,7 @@ describe("Tower AI quota", () => {
     render(<TowerQuota />);
     expect(await screen.findByText("T1 3h x")).toBeInTheDocument();
     expect(screen.getByText("T1 today x")).toBeInTheDocument();
-    expect(screen.getByText("All models today x")).toBeInTheDocument();
+    expect(screen.queryByText(/All models today/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /T1 3h/ }));
     expect(await screen.findByRole("textbox", { name: "Tower AI cURL credentials" })).toBeInTheDocument();
   });
@@ -63,9 +63,9 @@ describe("Tower AI quota", () => {
     expect(ipc.call).toHaveBeenCalledWith("tower_quota_save", { input: "curl example" });
     // 刷新共享的额度数据
     await refreshTowerQuota();
-    expect(screen.getByText("T1 3h $0.27/$25.00")).toBeInTheDocument();
-    expect(screen.getByText("T1 today $0.27/$50.00")).toBeInTheDocument();
-    expect(screen.getByText("All models today $0.72/$100.00")).toBeInTheDocument();
+    expect(screen.getByText("T1 3h $0.3/$25")).toBeInTheDocument();
+    expect(screen.getByText("T1 today $0.3/$50")).toBeInTheDocument();
+    expect(screen.queryByText(/All models today/)).not.toBeInTheDocument();
   });
 
   it("keeps the dialog open and reports an invalid credential", async () => {
@@ -98,10 +98,10 @@ describe("Tower AI quota", () => {
   it("replaces old usage with x when credentials stop working", async () => {
     ipc.call.mockResolvedValueOnce(quota).mockRejectedValue(new Error("expired"));
     render(<TowerQuota />);
-    expect(await screen.findByText("T1 3h $0.27/$25.00")).toBeInTheDocument();
+    expect(await screen.findByText("T1 3h $0.3/$25")).toBeInTheDocument();
     // 刷新共享的额度数据
     await refreshTowerQuota();
     expect(await screen.findByText("T1 3h x")).toBeInTheDocument();
-    expect(screen.getByText("All models today x")).toBeInTheDocument();
+    expect(screen.getByText("T1 today x")).toBeInTheDocument();
   });
 });
