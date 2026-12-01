@@ -6,7 +6,7 @@ import styles from "./TowerQuota.module.css";
 
 // 格式化额度用量
 function amount(used: number, limit: number): string {
-  return `$${used.toFixed(1)}/$${limit.toFixed(0)}`;
+  return `$${used.toFixed(2)}/$${limit.toFixed(0)}`;
 }
 
 // 区分额度凭据失败原因
@@ -56,6 +56,8 @@ export function TowerQuota() {
   const windowAmount = t1 ? amount(t1.window_used_usd, t1.window_limit_usd) : "x";
   // 格式化额度用量
   const dailyAmount = t1 ? amount(t1.daily_used_usd, t1.daily_limit_usd) : "x";
+  // 格式化额度用量
+  const totalAmount = quota ? amount(quota.daily_total_used_usd, quota.daily_total_limit_usd) : "x";
   // 关闭凭据输入框
   const close = () => {
     setOpen(false);
@@ -92,6 +94,9 @@ export function TowerQuota() {
         </span>
         <span>
           <T>T1 today</T> {dailyAmount}
+        </span>
+        <span>
+          <T>Daily total</T> {totalAmount}
         </span>
       </button>
       {open && (
