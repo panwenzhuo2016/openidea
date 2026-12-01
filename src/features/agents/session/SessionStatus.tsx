@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { Icon, IconButton, showContextMenu, T } from "@/ui";
 import styles from "../Session.module.css";
 import { ContextMeter } from "./ContextMeter";
+import { TowerQuota } from "./TowerQuota";
 import { formatSentAt } from "../conversation";
 import { branchLabel, hasTaskTerminal, isBusy, providerIcon, statusLabel } from "../model";
 import { useAgents } from "../store";
@@ -105,6 +106,8 @@ export function SessionStatus({
           </span>
         )}
       </span>
+      {/* 展示额度并配置凭据 */}
+      <TowerQuota />
       {/* Ready is the usual state: only the others are worth a word. */}
       {task.status !== "ready" && (
         // The composer shows a running or waiting task; a usage limit says when it resets, nowhere else.

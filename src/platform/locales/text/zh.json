@@ -11551,5 +11551,13 @@
   "Packages come from the Python in WSL and are read-only here. To change them, install them there (for example with pip in the distribution), then reload the list.": "软件包来自 WSL 中的 Python，此处只读。如需更改，请在 WSL 中安装（例如在发行版中使用 pip），然后重新加载列表。",
   "{python} in WSL {distro}": "WSL {distro} 中的 {python}",
   "Type the absolute path of the Python in WSL, such as /home/me/.venv/bin/python.": "请输入 WSL 中 Python 的绝对路径，例如 /home/me/.venv/bin/python。",
-  "WSL distributions could not be listed: {e}": "无法列出 WSL 发行版：{e}"
+  "WSL distributions could not be listed: {e}": "无法列出 WSL 发行版：{e}",
+  "T1 3h": "T1 3小时",
+  "T1 today": "T1 当日",
+  "All models today": "全部模型当日",
+  "Configure Tower AI credentials": "配置 Tower AI 凭据",
+  "Tower AI credentials": "Tower AI 凭据",
+  "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.": "粘贴从 Tower AI 复制的额度请求 cURL。凭据保存在系统凭据库中。",
+  "Tower AI cURL credentials": "Tower AI cURL 凭据",
+  "Could not validate or save credentials. Check the request and connection.": "无法验证或保存凭据，请检查请求和网络连接。"
 }

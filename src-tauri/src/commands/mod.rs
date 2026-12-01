@@ -27,6 +27,7 @@ pub mod perf;
 pub mod plugin;
 pub mod profiler;
 pub mod ssh;
+pub mod tower_quota;
 pub mod vcs;
 pub mod web;
 pub mod window;
@@ -209,6 +210,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop profiler;
         desktop remote_dev;
         desktop ssh;
+        desktop tower_quota;
         desktop vcs;
         desktop web;
         desktop window;
