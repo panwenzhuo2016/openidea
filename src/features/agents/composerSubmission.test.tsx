@@ -6,6 +6,7 @@ import { HomeEditor } from "./HomeEditor";
 import { SessionEditor } from "./SessionEditor";
 import { emptyDraft, type ComposerDraft } from "./composerModel";
 import { setCaret, textOf, typeIn } from "./composerTesting";
+import { PHRASES_KEY, saveCommonPhrases, useCommonPhrases } from "./commonPhrasesStore";
 import { HOME_KEY, SESSION_KIND, sessionKey } from "./model";
 import {
   HOME,
@@ -404,6 +405,24 @@ describe("queued message actions", () => {
 });
 
 describe("composer UI during submission", () => {
+  it("inserts a saved phrase at the cursor without sending or replacing the draft", async () => {
+    localStorage.removeItem(PHRASES_KEY);
+    useCommonPhrases.setState({ phrases: [] });
+    // 保存常用语并反查结果
+    saveCommonPhrases([" carefully"]);
+    render(<SessionEditor input={{ kind: SESSION_KIND, key: sessionKey("A"), data: { task: "A" } }} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    typeIn(box, "Check this", 5);
+    fireEvent.click(screen.getByRole("button", { name: "Common phrases" }));
+    fireEvent.click(await screen.findByRole("button", { name: "carefully" }));
+    expect(textOf(box)).toBe("Check carefully this");
+    expect(composerDraft("A").text).toBe("Check carefully this");
+    expect(box).toHaveFocus();
+    expect(backend.prompt).not.toHaveBeenCalled();
+    localStorage.removeItem(PHRASES_KEY);
+    useCommonPhrases.setState({ phrases: [] });
+  });
+
   it("keeps typing and attachments in the session after Send completes", async () => {
     const response = deferred();
     backend.prompt.mockReturnValue(response.promise);

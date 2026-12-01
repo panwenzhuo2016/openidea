@@ -87,6 +87,7 @@ import { referenceExtensions, setCommands, setReferences } from "./composerEdito
 import { referenceHover } from "./ReferenceChip";
 import { composerDraft, provideIdeContext, setIdeContext, updateComposer, useAgents } from "./store";
 import { ImagePreview } from "./ImagePreview";
+import { CommonPhrases } from "./CommonPhrases";
 import { imageSrc } from "./imageActions";
 import { useAgentSettings } from "./agentSettings";
 import styles from "./Composer.module.css";
@@ -278,6 +279,14 @@ export function Composer(props: ComposerProps) {
   const setText = (value: string, caret = value.length) => {
     const view = viewRef.current;
     if (view) replace(0, view.state.doc.length, value, caret);
+  };
+
+  // 在光标位置插入常用语
+  const insertPhrase = (phrase: string) => {
+    const view = viewRef.current;
+    if (!view || props.disabled) return;
+    const position = view.state.selection.main.head;
+    replace(position, position, phrase);
   };
 
   // Late-bound handlers: the editor is created once per draft, the props change every render.
@@ -1505,6 +1514,8 @@ export function Composer(props: ComposerProps) {
       <div className={styles.bar} onMouseDown={(e) => e.stopPropagation()}>
         <div className={styles.toolbar} data-composer-toolbar="">
           {props.toolbar}
+          {/* 选择或管理常用语 */}
+          <CommonPhrases disabled={props.disabled} onInsert={insertPhrase} />
         </div>
         <div className={styles.actions}>
           <IconButton

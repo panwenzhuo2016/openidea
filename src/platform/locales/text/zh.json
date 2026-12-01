@@ -11559,5 +11559,11 @@
   "Tower AI credentials": "Tower AI 凭据",
   "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.": "粘贴从 Tower AI 复制的额度请求 cURL。凭据保存在系统凭据库中。",
   "Tower AI cURL credentials": "Tower AI cURL 凭据",
-  "Could not validate or save credentials. Check the request and connection.": "无法验证或保存凭据，请检查请求和网络连接。"
+  "Could not validate or save credentials. Check the request and connection.": "无法验证或保存凭据，请检查请求和网络连接。",
+  "Common phrases": "常用语",
+  "Add phrase": "新增常用语",
+  "Phrase text": "常用语内容",
+  "Delete phrase: {phrase}": "删除常用语：{phrase}",
+  "This phrase already exists.": "该常用语已存在。",
+  "Could not save common phrases.": "无法保存常用语。"
 }

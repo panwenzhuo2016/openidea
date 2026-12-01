@@ -1,0 +1,91 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-subtle);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.trigger:hover:not(:disabled) {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+
+.popup {
+  min-width: 220px;
+  max-width: min(420px, 90vw);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 300px;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.phrase,
+.add {
+  min-width: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+.phrase {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.phrase:hover,
+.add:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.dialog {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+
+.error {
+  padding: var(--space-1);
+  color: var(--danger);
+}

@@ -4860,5 +4860,11 @@
   "Tower AI credentials": "Tower AI credentials",
   "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.": "Paste the quota request copied as cURL from Tower AI. Credentials are stored in your system credential store.",
   "Tower AI cURL credentials": "Tower AI cURL credentials",
-  "Could not validate or save credentials. Check the request and connection.": "Could not validate or save credentials. Check the request and connection."
+  "Could not validate or save credentials. Check the request and connection.": "Could not validate or save credentials. Check the request and connection.",
+  "Common phrases": "Common phrases",
+  "Add phrase": "Add phrase",
+  "Phrase text": "Phrase text",
+  "Delete phrase: {phrase}": "Delete phrase: {phrase}",
+  "This phrase already exists.": "This phrase already exists.",
+  "Could not save common phrases.": "Could not save common phrases."
 }
