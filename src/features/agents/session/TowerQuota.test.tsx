@@ -13,7 +13,14 @@ import { refreshTowerQuota, useTowerQuota } from "./towerQuotaStore";
 
 const quota = JSON.stringify({
   code: 0,
-  data: { user_id: "u:793", models: [{ model_id: "example-model", call_count: 3 }] },
+  data: {
+    user_id: "u:793",
+    start_date: "2026-12-02",
+    end_date: "2026-12-02",
+    total_cost_usd: 0.72,
+    total_calls: 3,
+    models: [{ model_id: "example-model", provider_name: "example-provider", call_count: 3, cost_usd: 0.1234 }],
+  },
   quota: {
     daily_total_limit_usd: 100,
     daily_total_used_usd: 0.72,
@@ -90,15 +97,45 @@ describe("Tower AI quota", () => {
     render(<TowerQuota />);
     fireEvent.click(await screen.findByRole("button", { name: /T1 3h \$0.27/ }));
     const dialog = await screen.findByRole("dialog", { name: "Tower AI quota details" });
-    expect(dialog).toHaveTextContent(quota);
+    expect(screen.getByText("example-model")).toBeInTheDocument();
+    expect(screen.getByText("example-provider")).toBeInTheDocument();
+    expect(screen.getByText("$0.1234")).toBeInTheDocument();
+    expect(screen.getByText("2026-12-02")).toBeInTheDocument();
+    expect(screen.getByText(/Resets in/)).toHaveTextContent("02:31:14");
+    expect(screen.getByText("u:793")).toBeInTheDocument();
+    const raw = screen.getByText("Raw response").closest("details")!;
+    expect(raw).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Raw response"));
+    expect(raw).toHaveAttribute("open");
+    expect(raw).toHaveTextContent(quota);
     expect(screen.queryByRole("textbox", { name: "Tower AI cURL credentials" })).not.toBeInTheDocument();
     // 刷新共享的额度数据
     await act(async () => refreshTowerQuota());
-    expect(dialog).toHaveTextContent(updated);
+    expect(dialog).toHaveTextContent("updated-model");
+    expect(raw).toHaveTextContent(updated);
     // 刷新共享的额度数据
     await act(async () => refreshTowerQuota());
     expect(await screen.findByRole("textbox", { name: "Tower AI cURL credentials" })).toBeInTheDocument();
     expect(useTowerQuota.getState().response).toBeNull();
+  });
+
+  it("shows empty model data and zero tier limits without inventing a limit", async () => {
+    const data = JSON.parse(quota);
+    data.data.models = [];
+    data.quota.tiers.push({
+      tier: "t2",
+      daily_limit_usd: 0,
+      daily_used_usd: 1.5,
+      window_limit_usd: 0,
+      window_used_usd: 1,
+      window_reset_in_sec: 0,
+    });
+    ipc.call.mockResolvedValue(JSON.stringify(data));
+    render(<TowerQuota />);
+    fireEvent.click(await screen.findByRole("button", { name: /T1 3h \$0.27/ }));
+    expect(screen.getByText("No model usage data")).toBeInTheDocument();
+    expect(screen.getByText("T2")).toBeInTheDocument();
+    expect(screen.getByText("$1.50 / $0")).toBeInTheDocument();
   });
 
   it.each([

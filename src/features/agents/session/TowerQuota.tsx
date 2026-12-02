@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { Dialog, T } from "@/ui";
 import { saveTowerCredential, subscribeTowerQuota, useTowerQuota } from "./towerQuotaStore";
+import { TowerQuotaDetails } from "./TowerQuotaDetails";
 import styles from "./TowerQuota.module.css";
 
 // 格式化额度用量
@@ -105,12 +106,11 @@ export function TowerQuota() {
           open
           onClose={close}
           title={tx("Tower AI quota details")}
-          width={560}
+          width={720}
           buttons={[{ label: "Close", onClick: close }]}
         >
-          <div className={styles.dialog}>
-            <pre className={styles.response}>{response}</pre>
-          </div>
+          {/* 展示完整额度数据的可读摘要 */}
+          <TowerQuotaDetails response={response} />
         </Dialog>
       )}
       {open && !response && (
