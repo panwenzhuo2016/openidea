@@ -13,8 +13,8 @@ env:
 
 jobs:
   build:
-    name: Build Linux x64 AppImage
-    runs-on: ubuntu-22.04
+    name: Build Linux ARM64 AppImage
+    runs-on: ubuntu-22.04-arm
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -23,9 +23,9 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: 22.23.5, cache: pnpm }
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with: { targets: x86_64-unknown-linux-gnu }
+        with: { targets: aarch64-unknown-linux-gnu }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { key: x86_64-unknown-linux-gnu }
+        with: { key: aarch64-unknown-linux-gnu }
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -34,12 +34,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build AppImage
         run: >-
-          pnpm tauri build --target x86_64-unknown-linux-gnu --bundles appimage
+          pnpm tauri build --target aarch64-unknown-linux-gnu --bundles appimage
           --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - name: Upload Linux AppImage
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: OpenIDEA-Linux-x86_64-AppImage
-          path: target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+          name: OpenIDEA-Linux-ARM64-AppImage
+          path: target/aarch64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 7
