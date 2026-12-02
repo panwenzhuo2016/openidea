@@ -1,10 +1,13 @@
 import http from "node:http";
 import https from "node:https";
+import { StringDecoder } from "node:string_decoder";
 
 const host = "127.0.0.1";
 const port = Number(process.env.AGENT_GATEWAY_PORT ?? 18979);
 const maxBodyBytes = Number(process.env.AGENT_GATEWAY_MAX_BODY_BYTES ?? 32 * 1024 * 1024);
+const maxObservedBytes = 256 * 1024;
 const upstream = new URL(process.env.AGENT_GATEWAY_UPSTREAM ?? "https://tower-ai.yottastudios.com/zi/proxy");
+let nextRequestId = 0;
 const hopHeaders = new Set([
   "connection",
   "keep-alive",
@@ -42,7 +45,13 @@ function forwardedHeaders(headers) {
 // 补齐工具结果后的兼容消息
 function rewriteMessages(body) {
   const payload = JSON.parse(body.toString("utf8"));
-  if (payload.model !== "gemini-4-hydrogen" || !Array.isArray(payload.messages)) return { body, inserted: 0 };
+  // 限制日志字段格式
+  const model = safeLabel(payload?.model);
+  const messageCount = Array.isArray(payload?.messages) ? payload.messages.length : 0;
+  const metadata = { model, messageCount };
+  if (payload?.model !== "gemini-4-hydrogen" || !Array.isArray(payload.messages)) {
+    return { body, inserted: 0, metadata };
+  }
   const messages = [];
   let inserted = 0;
   for (const message of payload.messages) {
@@ -52,13 +61,110 @@ function rewriteMessages(body) {
     }
     messages.push(message);
   }
-  if (inserted === 0) return { body, inserted };
+  if (inserted === 0) return { body, inserted, metadata };
   payload.messages = messages;
-  return { body: Buffer.from(JSON.stringify(payload)), inserted };
+  return { body: Buffer.from(JSON.stringify(payload)), inserted, metadata };
+}
+
+// 限制日志字段格式
+function safeLabel(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(value) ? value : "unknown";
+}
+
+// 提取响应中的结构信息
+function observePayload(payload, observation) {
+  if (!payload || typeof payload !== "object") return;
+  if (payload.error) observation.streamError = true;
+  if (!Array.isArray(payload.choices)) return;
+  for (const [choiceIndex, choice] of payload.choices.entries()) {
+    if (choice?.finish_reason) {
+      // 限制日志字段格式
+      observation.finish = safeLabel(choice.finish_reason);
+    }
+    const message = choice?.delta ?? choice?.message;
+    if (!Array.isArray(message?.tool_calls)) continue;
+    for (const [toolIndex, tool] of message.tool_calls.entries()) {
+      const name = tool?.function?.name;
+      if (typeof name !== "string") continue;
+      const key = `${choice?.index ?? choiceIndex}:${tool?.index ?? toolIndex}`;
+      if (!observation.tools.has(key) && observation.tools.size >= 50) continue;
+      const previous = observation.tools.get(key) ?? "";
+      observation.tools.set(key, (previous + name).slice(0, 100));
+    }
+  }
+}
+
+// 观察响应结构并保持流式透传
+function observeResponse(response, observation) {
+  const encoding = String(response.headers["content-encoding"] ?? "identity").toLowerCase();
+  if (encoding !== "identity") {
+    observation.skipped = "compressed";
+    return;
+  }
+  const eventStream = String(response.headers["content-type"] ?? "")
+    .toLowerCase()
+    .includes("text/event-stream");
+  const decoder = new StringDecoder("utf8");
+  let pending = "";
+  let dropping = false;
+
+  // 解析单个响应片段
+  function observeText(text) {
+    if (!text || text === "[DONE]") return;
+    try {
+      // 提取响应中的结构信息
+      observePayload(JSON.parse(text), observation);
+    } catch {
+      observation.parseErrors += 1;
+    }
+  }
+
+  // 按事件边界解析响应
+  function consume(text) {
+    pending += text;
+    if (eventStream) {
+      let boundary;
+      while ((boundary = /\r?\n\r?\n/.exec(pending))) {
+        const frame = pending.slice(0, boundary.index);
+        pending = pending.slice(boundary.index + boundary[0].length);
+        if (!dropping && frame.length <= maxObservedBytes) {
+          const data = frame
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).replace(/^ /, ""))
+            .join("\n");
+          // 解析单个响应片段
+          observeText(data);
+        } else {
+          observation.skipped = "oversized";
+        }
+        dropping = false;
+      }
+    }
+    if (pending.length > maxObservedBytes) {
+      observation.skipped = "oversized";
+      pending = eventStream ? pending.slice(-3) : "";
+      dropping = true;
+    }
+  }
+
+  response.on("data", (chunk) => {
+    if (!eventStream && dropping) return;
+    // 按事件边界解析响应
+    consume(decoder.write(chunk));
+  });
+  response.on("end", () => {
+    // 按事件边界解析响应
+    consume(decoder.end());
+    if (!eventStream && !dropping) {
+      // 解析单个响应片段
+      observeText(pending);
+    }
+  });
 }
 
 // 转发请求并流式返回响应
-function forward(req, res, body, inserted, started) {
+function forward(req, res, body, observation) {
   const target = new URL(`${upstream.pathname.replace(/\/+$/, "")}${req.url}`, upstream.origin);
   // 移除逐跳请求头
   const headers = forwardedHeaders(req.headers);
@@ -68,16 +174,16 @@ function forward(req, res, body, inserted, started) {
     // 移除逐跳请求头
     const responseHeaders = forwardedHeaders(response.headers);
     res.writeHead(response.statusCode ?? 502, responseHeaders);
+    if (observation.inspectResponse) {
+      // 观察响应结构并保持流式透传
+      observeResponse(response, observation);
+    }
     response.pipe(res);
     response.on("error", () => res.destroy());
-    response.on("end", () => {
-      console.log(
-        `${req.method} ${target.pathname} ${response.statusCode} ${Date.now() - started}ms bridges=${inserted}`,
-      );
-    });
   });
   outgoing.on("error", (error) => {
-    console.error(`Upstream connection failed: ${error.code ?? "UNKNOWN"}`);
+    // 限制日志字段格式
+    console.error(`请求 #${observation.id} 上游连接失败: ${safeLabel(error.code)}`);
     if (!res.headersSent) res.writeHead(502, { "content-type": "application/json; charset=utf-8" });
     if (!res.destroyed) res.end(JSON.stringify({ error: "Tower upstream connection failed" }));
   });
@@ -91,6 +197,28 @@ function forward(req, res, body, inserted, started) {
 
 const server = http.createServer((req, res) => {
   const started = Date.now();
+  const observation = {
+    id: ++nextRequestId,
+    model: "unknown",
+    messageCount: 0,
+    inserted: 0,
+    tools: new Map(),
+    finish: "unknown",
+    streamError: false,
+    skipped: "none",
+    parseErrors: 0,
+    inspectResponse: false,
+  };
+  res.on("finish", () => {
+    // 限制日志字段格式
+    const names = [...observation.tools.values()].map((name) => safeLabel(name));
+    console.log(
+      `响应 #${observation.id} HTTP=${res.statusCode} 耗时=${Date.now() - started}ms 工具=${names.join(",") || "无"} 结束=${observation.finish} 流错误=${observation.streamError} 跳过=${observation.skipped} 解析失败=${observation.parseErrors}`,
+    );
+  });
+  res.on("close", () => {
+    if (!res.writableFinished) console.log(`响应 #${observation.id} 连接中断 耗时=${Date.now() - started}ms`);
+  });
   const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
   if (!path.startsWith("/v1/") || !req.url?.startsWith("/v1/")) {
     res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
@@ -98,8 +226,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.method !== "POST" || path !== "/v1/chat/completions") {
+    console.log(`请求 #${observation.id} 方法=${req.method} 类型=其他`);
     // 转发请求并流式返回响应
-    forward(req, res, undefined, 0, started);
+    forward(req, res, undefined, observation);
     return;
   }
   const encoding = String(req.headers["content-encoding"] ?? "identity").toLowerCase();
@@ -126,8 +255,15 @@ const server = http.createServer((req, res) => {
     try {
       // 补齐工具结果后的兼容消息
       const result = rewriteMessages(Buffer.concat(chunks));
+      observation.model = result.metadata.model;
+      observation.messageCount = result.metadata.messageCount;
+      observation.inserted = result.inserted;
+      observation.inspectResponse = true;
+      console.log(
+        `请求 #${observation.id} 模型=${observation.model} 消息=${observation.messageCount} 兼容改写=${observation.inserted}`,
+      );
       // 转发请求并流式返回响应
-      forward(req, res, result.body, result.inserted, started);
+      forward(req, res, result.body, observation);
     } catch {
       res.writeHead(400, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ error: "Invalid JSON request body" }));
