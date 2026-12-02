@@ -6,6 +6,7 @@ const host = "127.0.0.1";
 const port = Number(process.env.AGENT_GATEWAY_PORT ?? 18979);
 const maxBodyBytes = Number(process.env.AGENT_GATEWAY_MAX_BODY_BYTES ?? 32 * 1024 * 1024);
 const maxObservedBytes = 256 * 1024;
+const previewCharacters = 50;
 const upstream = new URL(process.env.AGENT_GATEWAY_UPSTREAM ?? "https://tower-ai.yottastudios.com/zi/proxy");
 let nextRequestId = 0;
 const hopHeaders = new Set([
@@ -39,6 +40,47 @@ function logMessage(level, message) {
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
   console[level](`[${date} ${time}] ${message}`);
+}
+
+// 收集原文前五十个字符
+function createPreview() {
+  const decoder = new StringDecoder("utf8");
+  let text = "";
+  let count = 0;
+
+  // 截取预览字符
+  function append(value) {
+    for (const character of value) {
+      if (count >= previewCharacters) break;
+      text += character;
+      count += 1;
+    }
+  }
+
+  return {
+    // 收集数据块预览
+    add(chunk, encoding) {
+      if (count >= previewCharacters || chunk == null) return;
+      let bytes;
+      if (typeof chunk === "string") {
+        bytes = Buffer.from(chunk, typeof encoding === "string" && Buffer.isEncoding(encoding) ? encoding : "utf8");
+      } else if (ArrayBuffer.isView(chunk)) {
+        bytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+      } else {
+        return;
+      }
+      // 截取预览字符
+      append(decoder.write(bytes.subarray(0, (previewCharacters - count) * 4)));
+    },
+    // 获取原文预览
+    finish() {
+      if (count < previewCharacters) {
+        // 截取预览字符
+        append(decoder.end());
+      }
+      return text;
+    },
+  };
 }
 
 // 移除逐跳请求头
@@ -219,7 +261,51 @@ const server = http.createServer((req, res) => {
     parseErrors: 0,
     inspectResponse: false,
   };
+  // 收集原文前五十个字符
+  const requestPreview = createPreview();
+  // 收集原文前五十个字符
+  const responsePreview = createPreview();
+  const originalWrite = res.write;
+  const originalEnd = res.end;
+  res.write = function (chunk, ...args) {
+    // 收集数据块预览
+    responsePreview.add(chunk, args[0]);
+    return originalWrite.call(this, chunk, ...args);
+  };
+  res.end = function (...args) {
+    // 收集数据块预览
+    responsePreview.add(args[0], args[1]);
+    return originalEnd.apply(this, args);
+  };
+  let requestLogged = false;
+
+  // 输出请求体预览
+  function logRequestPreview() {
+    if (requestLogged) return;
+    requestLogged = true;
+    // 获取原文预览
+    const preview = requestPreview.finish();
+    // 输出带本机时间的日志
+    logMessage("log", `请求 #${observation.id} 入参=${preview ? JSON.stringify(preview) : "(空)"}`);
+  }
+
+  req.on("data", (chunk) => {
+    // 收集数据块预览
+    requestPreview.add(chunk);
+  });
+  req.on("end", () => {
+    // 输出请求体预览
+    logRequestPreview();
+  });
+  req.on("aborted", () => {
+    // 输出请求体预览
+    logRequestPreview();
+  });
   res.on("finish", () => {
+    // 获取原文预览
+    const preview = responsePreview.finish();
+    // 输出带本机时间的日志
+    logMessage("log", `响应 #${observation.id} 返回=${preview ? JSON.stringify(preview) : "(空)"}`);
     // 限制日志字段格式
     const names = [...observation.tools.values()].map((name) => safeLabel(name));
     // 输出带本机时间的日志
@@ -230,6 +316,10 @@ const server = http.createServer((req, res) => {
   });
   res.on("close", () => {
     if (!res.writableFinished) {
+      // 获取原文预览
+      const preview = responsePreview.finish();
+      // 输出带本机时间的日志
+      logMessage("log", `响应 #${observation.id} 返回=${preview ? JSON.stringify(preview) : "(空)"}`);
       // 输出带本机时间的日志
       logMessage("log", `响应 #${observation.id} 连接中断 耗时=${Date.now() - started}ms`);
     }
