@@ -16,8 +16,8 @@ function credentialError(error: unknown): string {
     case "Tower AI credentials are too long":
       return "Tower AI credentials are too long.";
     case "Paste a valid Tower AI cURL command":
-    case "Use an HTTPS cURL request from Tower AI":
-      return "Paste a valid HTTPS cURL request from Tower AI.";
+    case "Use a cURL request from Tower AI":
+      return "Paste a valid cURL request from Tower AI.";
     case "The cURL command has no authentication credentials":
     case "Invalid Tower AI credential header":
       return "The cURL request has missing or invalid credentials.";

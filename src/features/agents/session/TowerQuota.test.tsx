@@ -105,7 +105,7 @@ describe("Tower AI quota", () => {
     ["Cannot reach Tower AI", "Cannot reach Tower AI. Check the network connection."],
     ["Tower AI rejected the credentials", "Tower AI rejected the credentials. Sign in and copy a new cURL request."],
     ["Cannot save Tower AI credentials securely", "Cannot save credentials in the system credential store."],
-    ["Use an HTTPS cURL request from Tower AI", "Paste a valid HTTPS cURL request from Tower AI."],
+    ["Use a cURL request from Tower AI", "Paste a valid cURL request from Tower AI."],
   ])("shows an actionable error for %s", async (message, expected) => {
     ipc.call.mockRejectedValue(new Error(message));
     render(<TowerQuota />);

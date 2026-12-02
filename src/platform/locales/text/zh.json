@@ -11568,7 +11568,7 @@
   "Could not save common phrases.": "无法保存常用语。",
   "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.": "粘贴从 Tower AI 复制的 cURL 请求。凭据保存在系统凭据库中。",
   "Tower AI credentials are too long.": "Tower AI 凭据过长。",
-  "Paste a valid HTTPS cURL request from Tower AI.": "请粘贴从 Tower AI 复制的有效 HTTPS cURL 请求。",
+  "Paste a valid cURL request from Tower AI.": "请粘贴从 Tower AI 复制的有效 cURL 请求。",
   "The cURL request has missing or invalid credentials.": "cURL 请求缺少凭据或凭据格式无效。",
   "Tower AI rejected the credentials. Sign in and copy a new cURL request.": "Tower AI 拒绝了凭据，请重新登录并复制新的 cURL 请求。",
   "Cannot reach Tower AI. Check the network connection.": "无法连接 Tower AI，请检查网络连接。",

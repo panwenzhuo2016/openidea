@@ -4869,7 +4869,7 @@
   "Could not save common phrases.": "Could not save common phrases.",
   "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.": "Paste a cURL request copied from Tower AI. Credentials are stored in your system credential store.",
   "Tower AI credentials are too long.": "Tower AI credentials are too long.",
-  "Paste a valid HTTPS cURL request from Tower AI.": "Paste a valid HTTPS cURL request from Tower AI.",
+  "Paste a valid cURL request from Tower AI.": "Paste a valid cURL request from Tower AI.",
   "The cURL request has missing or invalid credentials.": "The cURL request has missing or invalid credentials.",
   "Tower AI rejected the credentials. Sign in and copy a new cURL request.": "Tower AI rejected the credentials. Sign in and copy a new cURL request.",
   "Cannot reach Tower AI. Check the network connection.": "Cannot reach Tower AI. Check the network connection.",
