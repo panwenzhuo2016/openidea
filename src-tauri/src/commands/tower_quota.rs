@@ -3,7 +3,7 @@ use crate::state::AppState;
 use ide_command::desktop_command;
 use ide_core::{IdeError, IdeResult};
 use ide_ssh::secrets::SecretFile;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tauri::State;
 
 const QUOTA_URL: &str = "https://tower-ai.yottastudios.com/zi/webapi/user-quota/zetta_ai";
@@ -15,14 +15,14 @@ struct QuotaResponse {
     quota: Option<Quota>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 struct Quota {
     daily_total_limit_usd: f64,
     daily_total_used_usd: f64,
     tiers: Vec<Tier>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 struct Tier {
     tier: String,
     daily_limit_usd: f64,
@@ -113,7 +113,7 @@ fn parse_quota(text: &str) -> IdeResult<String> {
     if !quota.tiers.iter().any(|tier| tier.tier.eq_ignore_ascii_case("t1")) {
         return Err(IdeError::unavailable("Tower AI quota is unavailable"));
     }
-    serde_json::to_string(&quota).map_err(|_| IdeError::internal("Cannot encode Tower AI quota"))
+    Ok(text.to_owned())
 }
 
 /// 读取已保存凭据并查询额度
@@ -198,11 +198,10 @@ mod tests {
     #[test]
     /// 解析成功的额度响应
     fn reads_quota_from_a_successful_response() {
-        let response = r#"{"code":0,"quota":{"daily_total_limit_usd":100,"daily_total_used_usd":0.7,"tiers":[{"tier":"t1","daily_limit_usd":50,"daily_used_usd":0.2,"window_limit_usd":25,"window_used_usd":0.2,"window_reset_in_sec":100}]}}"#;
+        let response = r#"{"code":0,"data":{"models":[{"model_id":"example"}]},"quota":{"daily_total_limit_usd":100,"daily_total_used_usd":0.7,"tiers":[{"tier":"t1","display_name":"high","daily_limit_usd":50,"daily_used_usd":0.2,"window_limit_usd":25,"window_used_usd":0.2,"window_reset_in_sec":100}]}}"#;
         // 解析并校验额度响应
-        let parsed: serde_json::Value = serde_json::from_str(&parse_quota(response).unwrap()).unwrap();
-        assert_eq!(parsed["daily_total_limit_usd"], 100.0);
-        assert_eq!(parsed["tiers"][0]["tier"], "t1");
+        let parsed = parse_quota(response).unwrap();
+        assert_eq!(parsed, response);
     }
 
     #[test]

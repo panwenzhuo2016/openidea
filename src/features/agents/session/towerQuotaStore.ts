@@ -22,7 +22,7 @@ let refreshInFlight: Promise<void> | undefined;
 
 // 读取并校验额度响应
 function parseQuota(text: string): TowerQuota {
-  const value = JSON.parse(text) as TowerQuota;
+  const value = (JSON.parse(text) as { quota?: TowerQuota }).quota;
   const t1 = value?.tiers?.find((tier) => tier.tier.toLowerCase() === "t1");
   const numbers = [
     value?.daily_total_limit_usd,
@@ -32,13 +32,16 @@ function parseQuota(text: string): TowerQuota {
     t1?.window_limit_usd,
     t1?.window_used_usd,
   ];
-  if (!t1 || numbers.some((number) => typeof number !== "number" || !Number.isFinite(number) || number < 0)) {
+  if (!value || !t1 || numbers.some((number) => typeof number !== "number" || !Number.isFinite(number) || number < 0)) {
     throw new Error("Invalid quota");
   }
   return value;
 }
 
-export const useTowerQuota = create<{ quota: TowerQuota | null }>(() => ({ quota: null }));
+export const useTowerQuota = create<{ quota: TowerQuota | null; response: string | null }>(() => ({
+  quota: null,
+  response: null,
+}));
 
 // 刷新共享的额度数据
 export function refreshTowerQuota(): Promise<void> {
@@ -49,10 +52,10 @@ export function refreshTowerQuota(): Promise<void> {
     .then((text) => {
       // 读取并校验额度响应
       const quota = parseQuota(text);
-      if (generation === current) useTowerQuota.setState({ quota });
+      if (generation === current) useTowerQuota.setState({ quota, response: text });
     })
     .catch(() => {
-      if (generation === current) useTowerQuota.setState({ quota: null });
+      if (generation === current) useTowerQuota.setState({ quota: null, response: null });
     })
     .finally(() => {
       refreshInFlight = undefined;
@@ -66,7 +69,7 @@ export async function saveTowerCredential(input: string): Promise<void> {
   // 读取并校验额度响应
   const quota = parseQuota(text);
   generation += 1;
-  useTowerQuota.setState({ quota });
+  useTowerQuota.setState({ quota, response: text });
 }
 
 // 启用共享的定时刷新

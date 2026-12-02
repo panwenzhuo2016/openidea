@@ -45,6 +45,7 @@ function credentialError(error: unknown): string {
 export function TowerQuota() {
   const tx = useTx();
   const quota = useTowerQuota((state) => state.quota);
+  const response = useTowerQuota((state) => state.response);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +88,7 @@ export function TowerQuota() {
         type="button"
         className={styles.quota}
         onClick={() => setOpen(true)}
-        title={tx("Configure Tower AI credentials")}
+        title={tx(response ? "Tower AI quota details" : "Configure Tower AI credentials")}
       >
         <span>
           <T>T1 3h</T> {windowAmount}
@@ -99,7 +100,20 @@ export function TowerQuota() {
           <T>Daily total</T> {totalAmount}
         </span>
       </button>
-      {open && (
+      {open && response && (
+        <Dialog
+          open
+          onClose={close}
+          title={tx("Tower AI quota details")}
+          width={560}
+          buttons={[{ label: "Close", onClick: close }]}
+        >
+          <div className={styles.dialog}>
+            <pre className={styles.response}>{response}</pre>
+          </div>
+        </Dialog>
+      )}
+      {open && !response && (
         <Dialog
           open
           onClose={close}

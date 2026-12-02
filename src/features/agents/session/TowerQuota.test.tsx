@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const ipc = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("@/platform/ipc", async (load) => ({
@@ -12,23 +12,28 @@ import { TowerQuota } from "./TowerQuota";
 import { refreshTowerQuota, useTowerQuota } from "./towerQuotaStore";
 
 const quota = JSON.stringify({
-  daily_total_limit_usd: 100,
-  daily_total_used_usd: 0.72,
-  tiers: [
-    {
-      tier: "t1",
-      daily_limit_usd: 50,
-      daily_used_usd: 0.27,
-      window_limit_usd: 25,
-      window_used_usd: 0.27,
-      window_reset_in_sec: 9074,
-    },
-  ],
+  code: 0,
+  data: { user_id: "u:793", models: [{ model_id: "example-model", call_count: 3 }] },
+  quota: {
+    daily_total_limit_usd: 100,
+    daily_total_used_usd: 0.72,
+    tiers: [
+      {
+        tier: "t1",
+        display_name: "High",
+        daily_limit_usd: 50,
+        daily_used_usd: 0.27,
+        window_limit_usd: 25,
+        window_used_usd: 0.27,
+        window_reset_in_sec: 9074,
+      },
+    ],
+  },
 });
 
 beforeEach(() => {
   ipc.call.mockReset();
-  useTowerQuota.setState({ quota: null });
+  useTowerQuota.setState({ quota: null, response: null });
 });
 afterEach(() => cleanup());
 
@@ -77,6 +82,23 @@ describe("Tower AI quota", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not validate or save credentials");
+  });
+
+  it("updates the complete response and switches to credential input if the query fails", async () => {
+    const updated = quota.replace("example-model", "updated-model");
+    ipc.call.mockResolvedValueOnce(quota).mockResolvedValueOnce(updated).mockRejectedValue(new Error("expired"));
+    render(<TowerQuota />);
+    fireEvent.click(await screen.findByRole("button", { name: /T1 3h \$0.27/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Tower AI quota details" });
+    expect(dialog).toHaveTextContent(quota);
+    expect(screen.queryByRole("textbox", { name: "Tower AI cURL credentials" })).not.toBeInTheDocument();
+    // 刷新共享的额度数据
+    await act(async () => refreshTowerQuota());
+    expect(dialog).toHaveTextContent(updated);
+    // 刷新共享的额度数据
+    await act(async () => refreshTowerQuota());
+    expect(await screen.findByRole("textbox", { name: "Tower AI cURL credentials" })).toBeInTheDocument();
+    expect(useTowerQuota.getState().response).toBeNull();
   });
 
   it.each([
