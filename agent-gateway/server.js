@@ -33,6 +33,14 @@ if (
   throw new Error("Invalid AGENT_GATEWAY_UPSTREAM");
 }
 
+// 输出带本机时间的日志
+function logMessage(level, message) {
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
+  console[level](`[${date} ${time}] ${message}`);
+}
+
 // 移除逐跳请求头
 function forwardedHeaders(headers) {
   const excluded = new Set(hopHeaders);
@@ -183,7 +191,9 @@ function forward(req, res, body, observation) {
   });
   outgoing.on("error", (error) => {
     // 限制日志字段格式
-    console.error(`请求 #${observation.id} 上游连接失败: ${safeLabel(error.code)}`);
+    const code = safeLabel(error.code);
+    // 输出带本机时间的日志
+    logMessage("error", `请求 #${observation.id} 上游连接失败: ${code}`);
     if (!res.headersSent) res.writeHead(502, { "content-type": "application/json; charset=utf-8" });
     if (!res.destroyed) res.end(JSON.stringify({ error: "Tower upstream connection failed" }));
   });
@@ -212,12 +222,17 @@ const server = http.createServer((req, res) => {
   res.on("finish", () => {
     // 限制日志字段格式
     const names = [...observation.tools.values()].map((name) => safeLabel(name));
-    console.log(
+    // 输出带本机时间的日志
+    logMessage(
+      "log",
       `响应 #${observation.id} HTTP=${res.statusCode} 耗时=${Date.now() - started}ms 工具=${names.join(",") || "无"} 结束=${observation.finish} 流错误=${observation.streamError} 跳过=${observation.skipped} 解析失败=${observation.parseErrors}`,
     );
   });
   res.on("close", () => {
-    if (!res.writableFinished) console.log(`响应 #${observation.id} 连接中断 耗时=${Date.now() - started}ms`);
+    if (!res.writableFinished) {
+      // 输出带本机时间的日志
+      logMessage("log", `响应 #${observation.id} 连接中断 耗时=${Date.now() - started}ms`);
+    }
   });
   const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
   if (!path.startsWith("/v1/") || !req.url?.startsWith("/v1/")) {
@@ -226,7 +241,8 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.method !== "POST" || path !== "/v1/chat/completions") {
-    console.log(`请求 #${observation.id} 方法=${req.method} 类型=其他`);
+    // 输出带本机时间的日志
+    logMessage("log", `请求 #${observation.id} 方法=${req.method} 类型=其他`);
     // 转发请求并流式返回响应
     forward(req, res, undefined, observation);
     return;
@@ -259,7 +275,9 @@ const server = http.createServer((req, res) => {
       observation.messageCount = result.metadata.messageCount;
       observation.inserted = result.inserted;
       observation.inspectResponse = true;
-      console.log(
+      // 输出带本机时间的日志
+      logMessage(
+        "log",
         `请求 #${observation.id} 模型=${observation.model} 消息=${observation.messageCount} 兼容改写=${observation.inserted}`,
       );
       // 转发请求并流式返回响应
@@ -272,4 +290,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.requestTimeout = 120_000;
-server.listen(port, host, () => console.log(`Agent gateway listening on http://${host}:${port}`));
+server.listen(port, host, () => {
+  // 输出带本机时间的日志
+  logMessage("log", `Agent gateway listening on http://${host}:${port}`);
+});
